@@ -224,7 +224,7 @@ html { scroll-behavior: smooth; }
     <ol>
       <li><a href="#tts"><span class="t">Taiwanese Mandarin Text-to-Speech</span><span class="d">Adapted an open-source speech model to read Traditional Chinese with a Taiwanese accent. SeaSalt.ai.</span><span class="y">2025–26</span></a></li>
       <li><a href="#speaker"><span class="t">Ultrasonic Directional Speaker</span><span class="d">A speaker that sends sound in a narrow beam. Redesigned preamp and driver in KiCad.</span><span class="y">2026</span></a></li>
-      <li><a href="#smaller"><span class="t">Smaller projects</span><span class="d">A 500 MHz bandpass filter and a nanoparticle research proposal.</span></a></li>
+      <li><a href="#smaller"><span class="t">Smaller projects</span><span class="d">A Safari port of a Canvas extension, a 500 MHz bandpass filter and a nanoparticle research proposal.</span></a></li>
     </ol>
   </nav>
 
@@ -351,6 +351,15 @@ html { scroll-behavior: smooth; }
     <h2>Smaller projects</h2>
     <ul class="items">
       <li class="item">
+        <span class="label">2026 · Personal project</span>
+        <h3>Better Canvas for Safari</h3>
+        <p>Better Canvas is an open-source extension for Canvas, the course website UW uses, with over a million users. It only ran in Chrome and Firefox, so I ported it to Safari. Once it ran, theme images showed up on only one course card. Using Safari's developer console, I traced it to one course with missing settings: it threw an error that stopped every card after it from loading. I made each card load on its own, so one bad card no longer breaks the rest.</p>
+        <div class="links">
+          <a href="https://github.com/skier633/bettercanvas/tree/safari-port" target="_blank" rel="noopener">Code on GitHub ↗</a>
+          <a href="https://github.com/UseBetterCanvas/bettercanvas" target="_blank" rel="noopener">Original project ↗</a>
+        </div>
+      </li>
+      <li class="item">
         <span class="label">2026 · SARP Avionics interview project</span>
         <h3>500 MHz Bandpass Filter</h3>
         <p>The task was to let a 500 MHz signal from an antenna through and block everything else. I chained three inductor–capacitor circuits that each resonate at 500 MHz, linked by small capacitors, and simulated it in LTspice with ideal parts. The linking capacitors shift each circuit's tuning, so I trimmed each circuit's own capacitor to bring all three back to exactly 500 MHz. I also built a two-stage version to compare. At 450 MHz, less than 0.4% of the signal's voltage gets through.</p>
@@ -367,7 +376,7 @@ html { scroll-behavior: smooth; }
 
 <footer>
   <span class="label">Kevin Deng · Seattle, WA</span>
-  <span class="label">Updated September 2026</span>
+  <span class="label">Updated October 2026</span>
 </footer>
 
 <script>
