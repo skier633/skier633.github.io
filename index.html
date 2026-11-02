@@ -223,6 +223,7 @@ html { scroll-behavior: smooth; }
     <p class="label">Projects</p>
     <ol>
       <li><a href="#tts"><span class="t">Taiwanese Mandarin Text-to-Speech</span><span class="d">Adapted an open-source speech model to read Traditional Chinese with a Taiwanese accent. SeaSalt.ai.</span><span class="y">2025–26</span></a></li>
+      <li><a href="#gesturecam"><span class="t">GestureCam</span><span class="d">Teach a fist-drawn motion to trigger webcam reactions. Local sequence matching, responsive video, and repeatable evaluation.</span><span class="y">Prototype</span></a></li>
       <li><a href="#speaker"><span class="t">Ultrasonic Directional Speaker</span><span class="d">A speaker that sends sound in a narrow beam. Redesigned preamp and driver in KiCad.</span><span class="y">2026</span></a></li>
       <li><a href="#smaller"><span class="t">Smaller projects</span><span class="d">A Safari port of a Canvas extension, a 500 MHz bandpass filter and a nanoparticle research proposal.</span></a></li>
     </ol>
@@ -280,6 +281,63 @@ html { scroll-behavior: smooth; }
         <li><b>Serve</b><span>Docker + Flask on the local network</span></li>
       </ol>
       <p>It works end to end, but it takes about 2.2 seconds to generate each second of speech, and the GPU only reached 25% use even after speed-ups like half-precision and caching. Getting it under real time is the main open problem.</p>
+    </section>
+  </article>
+
+  <article id="gesturecam">
+    <div class="meta"><span class="label">Computer vision · Human-computer interaction</span><span class="label state">Working prototype</span></div>
+    <h2>GestureCam</h2>
+    <p class="lede">Teach the camera a movement, then use it to trigger a picture, animation, or sound. GestureCam is a local webcam prototype for audiovisual reactions during video calls. Its strongest tested demonstration is a circle drawn with a closed fist.</p>
+    <ul class="tags"><li>Python</li><li>OpenCV</li><li>MediaPipe</li><li>NumPy</li><li>Flask</li><li>pyvirtualcam</li></ul>
+    <div class="links"><a href="https://github.com/skier633/customreactionidk67" target="_blank" rel="noopener">Code on GitHub ↗</a></div>
+
+    <section class="block">
+      <h3>Making intent explicit</h3>
+      <p>Ordinary conversation includes a lot of hand movement. The challenge is recognizing an intentional motion without turning every movement into a reaction. Users record examples of a motion and background movements that should do nothing, train a local matcher, and choose a reaction in a browser.</p>
+      <p>The interaction is deliberate: make a fist, draw the motion, pause, then open the hand. A fist must be present in at least 60% of the motion’s observed frames. Open-hand motions are intentionally ignored.</p>
+    </section>
+
+    <section class="block">
+      <h3>From landmarks to reactions</h3>
+      <p>Pretrained MediaPipe models provide hand landmarks. My recognition pipeline compares ordered wrist trajectories using banded dynamic time warping. Centering and size normalization let the matcher compare paths drawn in different positions, at different sizes, and at different speeds.</p>
+      <ol class="chain c4" aria-label="GestureCam recognition pipeline">
+        <li><b>Track</b><span>MediaPipe hand landmarks</span></li>
+        <li><b>Segment</b><span>Rest → movement → pause</span></li>
+        <li><b>Match</b><span>Normalized wrist path + banded DTW</span></li>
+        <li><b>React</b><span>Composite media + virtual camera</span></li>
+      </ol>
+      <p>Paths smaller than approximately one-third of a palm length are rejected before normalization. Background examples, class-specific distance limits, and separation from competing matches help reject unfamiliar or ambiguous movements. Segmentation waits for an approximately 0.3-second ending pause and tolerates tracking gaps up to 0.15 seconds.</p>
+      <p>The Flask Studio supports recording, training, media uploads, reaction settings, camera controls, and processed preview. Available reactions include hearts, custom pictures, GIFs/videos, and sounds. Python/OpenCV handles capture, recognition, compositing, and pyvirtualcam output, with documented OBS Virtual Camera setup and optional BlackHole audio routing on macOS. Settings and models can reload while the application runs; camera processing and recognition stay local.</p>
+    </section>
+
+    <section class="block">
+      <h3>Keeping the preview responsive</h3>
+      <p>Earlier versions stuttered and froze. I separated camera capture from processing so the pipeline consumes the newest available frame, replaced pending preview frames instead of letting them queue, and moved request-driven JPEG encoding off the processing path. Face tracking and person segmentation run only when an effect needs them, and I reduced OpenCV thread contention.</p>
+      <p>I also built prompted-motion and background recording, repeatable landmark replay, and diagnostics for segmentation failures, interrupted captures, ambiguous matches, and other rejection reasons. Reports retain model/settings fingerprints and decision details. Runtime logs measure frame intervals, stalls, matching computation, and motion-end-to-effect delay.</p>
+    </section>
+
+    <section class="block">
+      <h3>What I measured</h3>
+      <p>Recognition scope: one person, one webcam, one room, and one fist-circle gesture. Training used 17 circle examples and seven qualifying background paths; 20 of the 27 recorded background examples were too small to qualify. I used separate tuning recordings, froze settings, and scored a fresh final recording.</p>
+      <div class="finding">
+        <div><span class="n">17/20</span><p>Prompted fist-circle attempts recognized (85%) in this single-user evaluation.</p></div>
+        <div><span class="n">0 <small>in 10 minutes</small></span><p>False activations observed in a separate background recording.</p></div>
+      </div>
+      <p>The three misses were two ambiguous matches and one motion too small to qualify. There were no wrong-motion activations in the final prompted recording. Replayed motion-end-to-effect delay was 334 ms median and 341 ms at p95.</p>
+      <div class="titleblock" aria-label="Separate ten-minute live stability run">
+        <div><span class="label">Live processing</span><span class="v">~30 FPS median · 18,013 frames</span></div>
+        <div><span class="label">Live motion-end-to-effect delay</span><span class="v">332 ms median · 12 detected circles</span></div>
+        <div><span class="label">Frame timing</span><span class="v">36 ms p95 · 180 ms longest gap</span></div>
+        <div><span class="label">Matching computation per frame</span><span class="v">~0.01 ms median · 5 ms worst</span></div>
+      </div>
+      <p class="muted">The separate ten-minute live run checked stability and latency, not recognition accuracy. No stalls over 250 ms, freezes over one second, or crashes were observed. Delay excludes camera exposure and display latency; most of it comes from waiting for the ending pause. These small controlled tests do not establish general gesture accuracy or a long-term false-alarm rate.</p>
+    </section>
+
+    <section class="block">
+      <h3>Limits and lessons</h3>
+      <p>Fist-based intent is a useful constraint, but it narrows the interaction. Some intended motions still miss, similar shapes can be ambiguous, and the ending pause adds roughly one-third of a second. Broader performance across people, cameras, lighting, and actual video calls remains unverified. Each visible hand has independent state; coordinated two-hand motion learning is unsupported.</p>
+      <p>A separate experiment adapted published pretrained LSTM relation networks and trained a background filter using public IPN HandS landmarks. It performed poorly in continuous replay and remains disabled. It exposed tracking, segmentation, and rejection problems that shaped the evaluation work; it is not the current recognizer.</p>
+      <p>I simplified the product around custom motion reactions. Air pen and Celebrate/Present-style presets were removed, along with confetti, fireworks, filters, distortions, screen shake, and captions. Static-pose shortcuts remain secondary in a collapsed interface. Handwriting recognition was never implemented.</p>
     </section>
   </article>
 
