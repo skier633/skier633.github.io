@@ -123,6 +123,11 @@ figure.wide > a { display: block; border: 1px solid var(--line); border-radius: 
 figure.wide img { display: block; width: 100%; height: auto; }
 figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; font-size: .85rem; color: var(--muted); }
 
+/* Demo video */
+figure.demo { margin: .5rem 0 0; display: grid; gap: .6rem; }
+figure.demo video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; background: #111412; }
+ul.simple b { font-weight: 600; }
+
 /* Bug story */
 .story { display: grid; gap: 0; margin: .3rem 0 0; border-top: 1px solid var(--line); }
 .story > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .3rem 1.25rem; padding-block: .9rem; border-bottom: 1px solid var(--line); }
@@ -223,8 +228,8 @@ html { scroll-behavior: smooth; }
     <p class="label">Projects</p>
     <ol>
       <li><a href="#tts"><span class="t">Taiwanese Mandarin Text-to-Speech</span><span class="d">Adapted an open-source speech model to read Traditional Chinese with a Taiwanese accent. SeaSalt.ai.</span><span class="y">2025–26</span></a></li>
+      <li><a href="#speaker"><span class="t">Ultrasonic Directional Speaker</span><span class="d">A speaker that aims sound like a flashlight. Hand-built 18-transducer array with my own firmware.</span><span class="y">2026</span></a></li>
       <li><a href="#gesturecam"><span class="t">GestureCam</span><span class="d">Teach a fist-drawn motion to trigger webcam reactions. Local sequence matching, responsive video, and repeatable evaluation.</span><span class="y">Prototype</span></a></li>
-      <li><a href="#speaker"><span class="t">Ultrasonic Directional Speaker</span><span class="d">A speaker that sends sound in a narrow beam. Redesigned preamp and driver in KiCad.</span><span class="y">2026</span></a></li>
       <li><a href="#smaller"><span class="t">Smaller projects</span><span class="d">A Safari port of a Canvas extension, a 500 MHz bandpass filter and a nanoparticle research proposal.</span></a></li>
     </ol>
   </nav>
@@ -284,6 +289,83 @@ html { scroll-behavior: smooth; }
     </section>
   </article>
 
+  <article id="speaker">
+    <div class="meta">
+      <span class="label">2026</span>
+      <span class="label state">Working prototype</span>
+    </div>
+    <h2>Ultrasonic Directional Speaker</h2>
+    <p class="lede">A speaker that aims sound like a flashlight. 18 small transducers send music out as a narrow beam of ultrasound, and the air turns it back into sound you mostly hear only when you're in the beam. I started from an open-source design, designed my own version of the schematic in KiCad, built the circuit and array by hand, and wrote the firmware.</p>
+    <ul class="tags"><li>STM32</li><li>Embedded C</li><li>Analog circuits</li><li>KiCad</li><li>Soldering</li></ul>
+    <div class="links">
+      <a href="https://github.com/skier633/ultrasonic-speaker" target="_blank" rel="noopener">Code on GitHub ↗</a>
+    </div>
+
+    <figure class="demo">
+      <video controls playsinline preload="metadata" poster="speaker/demo-poster.jpg" width="1080" height="930" aria-label="Demo: music plays over the transducer array, fades as the camera swings away, and returns when it comes back.">
+        <source src="speaker/demo.mp4" type="video/mp4">
+      </video>
+      <figcaption><span>The video sounds choppy because the beam is 40&nbsp;kHz ultrasound, which means our ears don't respond to it but an iPhone's microphone does. It gets overloaded, and the distortion occurs inside the microphone itself, so the recording picks up harshness that isn't noticeable in person.</span></figcaption>
+    </figure>
+
+    <section class="block">
+      <h3>How it works</h3>
+      <p>The speaker plays a 40&nbsp;kHz tone, too high to hear, and changes its strength to match the music. The waves are only about 9&nbsp;mm long, much smaller than the array, so they travel in a tight beam. As they move through the air, the air itself turns them back into audible sound.</p>
+      <ol class="chain" aria-label="Signal path">
+        <li><b>Audio in</b><span>3.5 mm jack</span></li>
+        <li><b>Preamp</b><span>LM358, 10× gain, centered at 1.65 V</span></li>
+        <li><b>Microcontroller</b><span>STM32 reads audio, outputs 40 kHz pulses</span></li>
+        <li><b>Driver</b><span>TC4427, 3.3 V up to 9 V</span></li>
+        <li><b>Array</b><span>18 transducers in parallel</span></li>
+      </ol>
+    </section>
+
+    <figure class="wide">
+      <a href="speaker/schematic.png" target="_blank" rel="noopener"><img src="speaker/schematic.png" width="2797" height="885" alt="KiCad schematic of the finished speaker: audio input and LM358 preamp, volume and filter, 1.65 V bias, STM32 Blue Pill, TC4427 driver on a 9 V battery, and 18 transducers in parallel."></a>
+      <figcaption><span>Schematic as built, KiCad</span><a href="speaker/schematic.png" target="_blank" rel="noopener">Open full size ↗</a></figcaption>
+    </figure>
+
+    <section class="block">
+      <h3>Firmware</h3>
+      <p>I wrote the firmware in C, controlling the chip's hardware directly with no Arduino or vendor libraries. Everything runs 40,000 times a second, once per ultrasonic pulse: read the audio, process it, and set the width of the next pulse.</p>
+      <ul class="simple">
+        <li><b>Undoing the air's distortion.</b> Air doesn't turn ultrasound back into sound evenly, so the code bends the signal the opposite way first, using a square-root curve. A second curve corrects for pulse width not matching loudness in a straight line. Both are precomputed tables, so each step is a quick lookup.</li>
+        <li><b>Shaping the sound.</b> Filters remove bass the array can't play and tone down the treble that air exaggerates.</li>
+        <li><b>Automatic volume.</b> Quiet music is boosted up to 4×, and loud music is turned down before it distorts.</li>
+        <li><b>Silence when idle.</b> The output fades out when the music stops, so the array isn't sending ultrasound for nothing.</li>
+      </ul>
+      <p>The chip also keeps its latest 2,048 readings in memory. I can pull them off while it runs and see exactly what it heard. The sound processing compiles on a laptop too, so I can test it without the hardware.</p>
+    </section>
+
+    <section class="block">
+      <h3>Issues I encountered</h3>
+      <dl class="story">
+        <div><dt class="label">Half of every wave was missing</dt><dd>In the original design, a capacitor centers the audio on 0&nbsp;V, but the chip can't read below 0&nbsp;V, so the bottom half of each wave was cut off. I found this by tracing the circuit. Removing the capacitor keeps the audio centered at 1.65&nbsp;V, and the whole wave gets through.</dd></div>
+        <div><dt class="label">A high-pitched whine</dt><dd>The same pattern, at multiples of 976&nbsp;Hz, showed up in a recording from the chip and one from the room. The program and the chip's audio sensor were running on clocks that didn't line up. I made the pulse timer trigger every reading, at a fixed point after each pulse has ended. That locked them together, avoided the driver's switching noise, and removed the whine.</dd></div>
+        <div><dt class="label">A tone that drifted</dt><dd>It looked like electrical noise too fast to hear, being misread by the chip as a lower tone (aliasing). A resistor and capacitor before the chip's input filtered it out.</dd></div>
+      </dl>
+    </section>
+
+    <section class="block">
+      <h3>Specs</h3>
+      <div class="titleblock">
+        <div><span class="label">Beam frequency</span><span class="v">40 kHz</span></div>
+        <div><span class="label">Array</span><span class="v">18 × 16 mm, rows of 3-4-4-4-3</span></div>
+        <div><span class="label">Microcontroller</span><span class="v">STM32F103C8, 72 MHz</span></div>
+        <div><span class="label">Audio sampling</span><span class="v">40,000 per second, 12-bit</span></div>
+        <div><span class="label">Preamp</span><span class="v">LM358, 10× gain</span></div>
+        <div><span class="label">Driver</span><span class="v">TC4427, 9 V battery</span></div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3>What's next</h3>
+      <p>Move from the breadboard to a circuit board with separate ground paths for the audio and the driver, and use a stronger driver chip. It's quiet and has little bass, which is normal for this kind of speaker.</p>
+    </section>
+
+    <p class="credit">Based on <a href="https://github.com/gururise/directional_speaker" target="_blank" rel="noopener">directional_speaker</a> by Gene Ruebsamen (2020). The original and this version are both licensed CC BY-NC-SA 4.0.</p>
+  </article>
+
   <article id="gesturecam">
     <div class="meta"><span class="label">Computer vision · Human-computer interaction</span><span class="label state">Working prototype</span></div>
     <h2>GestureCam</h2>
@@ -341,70 +423,6 @@ html { scroll-behavior: smooth; }
     </section>
   </article>
 
-  <article id="speaker">
-    <div class="meta">
-      <span class="label">2026</span>
-      <span class="label state">In progress</span>
-    </div>
-    <h2>Ultrasonic Directional Speaker</h2>
-    <p class="lede">A speaker that sends sound in a narrow beam, so only the person standing in front of it can hear it. I started from an open-source design, went through it part by part, and redrew the preamp and driver in KiCad to fix the problems I found.</p>
-    <ul class="tags"><li>KiCad</li><li>STM32</li><li>Analog circuits</li></ul>
-
-    <section class="block">
-      <h3>How it works</h3>
-      <p>The speaker plays audio on top of a 40&nbsp;kHz ultrasonic signal, which is too high for people to hear. Ultrasound travels in a tight beam, and as it moves through the air, the air itself turns it back into sound you can hear. So the audio is only audible inside the beam.</p>
-      <ol class="chain" aria-label="Signal path">
-        <li><b>Audio in</b><span>3.5 mm stereo jack</span></li>
-        <li><b>Preamp</b><span>MCP6002, centered at 1.65 V</span></li>
-        <li><b>Microcontroller</b><span>STM32 reads audio, outputs 40 kHz PWM</span></li>
-        <li><b>Driver</b><span>MIC4427, 18 V</span></li>
-        <li><b>Transducers</b><span>40 kHz array</span></li>
-      </ol>
-    </section>
-
-    <figure class="wide">
-      <a href="schematic.png" target="_blank" rel="noopener"><img src="schematic.png" width="2060" height="1430" alt="KiCad schematic, revision 2.0: audio jack and MCP6002 preamp, mid-rail bias network, filtered analog supply, STM32 Blue Pill, and MIC4427 MOSFET driver feeding the transducer array, with revision notes."></a>
-      <figcaption><span>Rev 2.0 schematic, KiCad</span><a href="schematic.png" target="_blank" rel="noopener">Open full size ↗</a></figcaption>
-    </figure>
-
-    <section class="block">
-      <h3>The bug that started the redesign</h3>
-      <p>While tracing the original circuit, I found that the audio reaching the STM32 could dip below 0&nbsp;V.</p>
-      <dl class="story">
-        <div><dt class="label">Problem</dt><dd>The preamp output went through a capacitor before the STM32's analog input. A capacitor blocks steady voltage, so after it the audio swings around 0&nbsp;V and half of every wave goes negative.</dd></div>
-        <div><dt class="label">Why it matters</dt><dd>The STM32 can only measure 0 to 3.3&nbsp;V. Anything below 0&nbsp;V gets cut off, which distorts the sound, and pulling a pin below ground can stress it.</dd></div>
-        <div><dt class="label">Fix</dt><dd>I removed that capacitor and held the op-amp at 1.65&nbsp;V, half of 3.3&nbsp;V, so the audio swings around the middle of the range the STM32 can read. I also replaced the LM358 running on 5&nbsp;V with an MCP6002 running on 3.3&nbsp;V. Its output can't go above 3.3&nbsp;V, so it can't overshoot the input either.</dd></div>
-      </dl>
-    </section>
-
-    <section class="block">
-      <h3>Other changes from the original</h3>
-      <ul class="simple">
-        <li>Wired the stereo jack properly and mixed left and right, so a stereo plug no longer shorts the right channel.</li>
-        <li>Made the gain adjustable (about 0.5× to 5.5×) instead of a fixed 100×, so different audio sources don't clip.</li>
-        <li>Added a filter at the STM32's input that cuts sound above about 16&nbsp;kHz before it gets sampled.</li>
-        <li>Gave the preamp its own filtered supply to keep digital noise and hum out of the signal.</li>
-        <li>Added supply capacitors at the driver, plus pull-down resistors so the transducers stay quiet while the STM32 boots.</li>
-      </ul>
-    </section>
-
-    <section class="block">
-      <h3>Specs</h3>
-      <div class="titleblock">
-        <div><span class="label">Carrier</span><span class="v">40 kHz</span></div>
-        <div><span class="label">Microcontroller</span><span class="v">STM32F103 (Blue Pill)</span></div>
-        <div><span class="label">Preamp</span><span class="v">MCP6002, gain 0.5–5.5×</span></div>
-        <div><span class="label">Audio band</span><span class="v">≈160 Hz – 16 kHz</span></div>
-        <div><span class="label">Driver</span><span class="v">MIC4427, 18 V bridge</span></div>
-        <div><span class="label">Firmware pins</span><span class="v">PA7 in · PA8 / PB13 out</span></div>
-        <div><span class="label">Revision</span><span class="v">2.0</span></div>
-        <div><span class="label">Date</span><span class="v">2026-09-29</span></div>
-      </div>
-    </section>
-
-    <p class="credit">Based on <a href="https://github.com/gururise/directional_speaker" target="_blank" rel="noopener">Ultrasonic Lazer</a> by Gene Ruebsamen (2020). The original and this revision are both licensed CC BY-NC-SA 4.0.</p>
-  </article>
-
   <section class="smaller" id="smaller">
     <h2>Smaller projects</h2>
     <ul class="items">
@@ -434,7 +452,7 @@ html { scroll-behavior: smooth; }
 
 <footer>
   <span class="label">Kevin Deng · Seattle, WA</span>
-  <span class="label">Updated October 2026</span>
+  <span class="label">Updated December 2026</span>
 </footer>
 
 <script>
